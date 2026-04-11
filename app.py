@@ -24,6 +24,7 @@ monitoring_active = False
 anomaly_history = []
 last_anomaly_time = 0  # Track last anomaly to prevent spam
 disk_scan_in_progress = False
+treemap_cache = {}  # In-memory cache: path -> (mtime, children)
 
 @app.route('/')
 def index():
@@ -275,7 +276,7 @@ def get_all_drives():
 
 @app.route('/api/disk/treemap')
 def get_treemap_data():
-    """Get directory tree data for treemap visualization - full recursive scan for accuracy"""
+    """Get directory tree data for treemap visualization - full recursive scan with caching"""
     try:
         import os as _os
         path = request.args.get('path', None)
@@ -288,8 +289,19 @@ def get_treemap_data():
         if not _os.path.isdir(path_normalized):
             return jsonify({'directories': [], 'path': path})
 
+        # Return cached result if available and directory hasn't changed
+        cache_key = path_normalized
+        if cache_key in treemap_cache:
+            cached_mtime, cached_data = treemap_cache[cache_key]
+            try:
+                current_mtime = _os.path.getmtime(path_normalized)
+                if current_mtime <= cached_mtime:
+                    return jsonify({'path': path, 'directories': cached_data, 'cached': True})
+            except OSError:
+                pass
+
         def get_dir_size(dir_path):
-            """Fully recursive directory size calculation"""
+            """Fully recursive directory size calculation using iterative stack"""
             total_size = 0
             file_count = 0
             stack = [dir_path]
@@ -334,6 +346,12 @@ def get_treemap_data():
         # Filter zero-size and sort by size descending
         children = [c for c in children if c['size'] > 0]
         children.sort(key=lambda x: x['size'], reverse=True)
+
+        # Store in cache with current mtime
+        try:
+            treemap_cache[cache_key] = (_os.path.getmtime(path_normalized), children)
+        except OSError:
+            pass
 
         return jsonify({
             'path': path,
