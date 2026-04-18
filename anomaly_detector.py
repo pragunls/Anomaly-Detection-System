@@ -50,7 +50,7 @@ class AnomalyDetector:
             'memory_std': np.std(X[:, 1]),
         }
         
-        print(f"✓ Baseline learned from {self.learning_period} samples")
+        print(f"[OK] Baseline learned from {self.learning_period} samples")
         print(f"  CPU: {self.baseline_stats['cpu_mean']:.1f}% ± {self.baseline_stats['cpu_std']:.1f}%")
         print(f"  Memory: {self.baseline_stats['memory_mean']:.1f}% ± {self.baseline_stats['memory_std']:.1f}%")
     

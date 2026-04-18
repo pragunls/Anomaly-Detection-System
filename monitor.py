@@ -23,13 +23,21 @@ class ResourceMonitor:
         
         # Network I/O rate
         net_io_current = psutil.net_io_counters()
-        net_sent_rate = (net_io_current.bytes_sent - self.net_io_start.bytes_sent) / time_delta
-        net_recv_rate = (net_io_current.bytes_recv - self.net_io_start.bytes_recv) / time_delta
+        if net_io_current and self.net_io_start and time_delta > 0:
+            net_sent_rate = max(0, (net_io_current.bytes_sent - self.net_io_start.bytes_sent) / time_delta)
+            net_recv_rate = max(0, (net_io_current.bytes_recv - self.net_io_start.bytes_recv) / time_delta)
+        else:
+            net_sent_rate = 0
+            net_recv_rate = 0
         
         # Disk I/O rate
         disk_io_current = psutil.disk_io_counters()
-        disk_read_rate = (disk_io_current.read_bytes - self.disk_io_start.read_bytes) / time_delta
-        disk_write_rate = (disk_io_current.write_bytes - self.disk_io_start.write_bytes) / time_delta
+        if disk_io_current and self.disk_io_start and time_delta > 0:
+            disk_read_rate = max(0, (disk_io_current.read_bytes - self.disk_io_start.read_bytes) / time_delta)
+            disk_write_rate = max(0, (disk_io_current.write_bytes - self.disk_io_start.write_bytes) / time_delta)
+        else:
+            disk_read_rate = 0
+            disk_write_rate = 0
         
         # Update for next iteration
         self.net_io_start = net_io_current

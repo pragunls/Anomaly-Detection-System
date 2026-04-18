@@ -1,102 +1,83 @@
-# 🚀 Adaptive System Monitor 
+# Real-Time Anomaly Detection & Root-Cause Analysis
 
-## Ultra-Immersive Cyberpunk Dashboard with AI-Powered Anomaly Detection
+A live system monitor that learns what "normal" looks like on your machine, flags unusual behaviour with an Isolation Forest, and points to the metric that caused it. It streams to a browser dashboard over WebSockets, and includes a disk analyser and an LLM assistant you can ask about system state in plain language.
 
-### ✨ Features
+> Code for the paper *Real-Time Anomaly Detection in System Monitoring using Isolation Forest and Z-Score Root Cause Analysis* (IEEE, under review).
 
-🎨 **Stunning Visual Design**
-- Cyberpunk-inspired neon color scheme with glassmorphism effects
-- Animated particle system with interconnected nodes
-- Floating gradient orbs creating dynamic background
-- Smooth GSAP animations throughout
-- Epic intro loading screen
+![Dashboard](docs/screenshot.png)
 
-🎯 **Crystal Clear Typography**
-- Orbitron font for headers (ultra-readable, futuristic)
-- Rajdhani font for body text (clean, modern)
-- Space Grotesk for enhanced readability
-- All text optimized for maximum visibility
+## How it works
 
-⚡ **Real-Time Monitoring**
-- CPU, Memory, Network, and Disk I/O tracking
-- Live animated charts with gradient fills
-- Top processes display
-- AI-powered anomaly detection
+```
+psutil, every 1 s ──▶ 6-feature vector ──▶ Isolation Forest ──▶ root-cause analysis ──▶ Socket.IO ──▶ dashboard
+                      CPU %, memory %,      (trained on the       (z-scores vs baseline,
+                      net ↑/↓, disk R/W     first 50 samples)      I/O thresholds)
+```
 
-🤖 **AI Assistant Chatbot**
-- Integrated AI chatbot with Groq API
-- Voice input support
-- Command execution capabilities
-- System insights and recommendations
+- **Collect.** `monitor.py` samples CPU, memory, network and disk I/O once a second with `psutil`, plus the top processes by CPU.
+- **Learn a baseline.** `anomaly_detector.py` keeps the first 50 samples (about 50 seconds), trains an Isolation Forest on the six features, and records the mean and standard deviation of CPU and memory.
+- **Detect.** Every new sample is scored by the model. Samples it classifies as outliers become anomalies, with their anomaly score.
+- **Explain.** Root-cause analysis names the likely cause: a z-score above 2.5 against the baseline for CPU and memory, and fixed thresholds for network (> 10 MB/s) and disk (> 50 MB/s).
+- **Stream.** `app.py` runs the loop in a background thread and pushes each update (metrics, model state, the last 10 anomalies) to the browser over Socket.IO. Charts are drawn with Chart.js.
 
-🎮 **Interactive Elements**
-- Ripple effects on button clicks
-- Hover animations on all cards
-- Smooth transitions and transforms
-- Keyboard shortcuts (Ctrl+M, Ctrl+K, Ctrl+T)
+## Disk analyser
 
-📊 **Advanced Analytics**
-- 20 AI-powered prevention methods
-- Real-time anomaly detection
-- Automated diagnostics
-- Export reports via email/SMS
+`disk_analyzer.py` scans the filesystem in the background, stores a snapshot, and diffs it against the previous scan, skipping directories that haven't changed. Each directory gets an impact score:
 
-### 🎨 Design Highlights
+```
+impact = 0.5 × size change + 0.3 × recent modifications + 0.2 × total size      (each normalised to 0–1)
+```
 
-- **Glassmorphism**: Frosted glass effect with backdrop blur
-- **Neon Accents**: Cyan, purple, pink, and blue neon colors
-- **Animated Grid**: Moving cyberpunk-style background grid
-- **Particle System**: 100 animated particles with connection lines
-- **Gradient Orbs**: 6 floating orbs with smooth animations
-- **Responsive**: Works perfectly on all screen sizes
+The dashboard shows the highest-impact, fastest-growing and most-active directories, with a drill-down treemap.
 
-### ⌨️ Keyboard Shortcuts
+## LLM assistant
 
-- `Ctrl+M` - Start/Stop Monitoring
-- `Ctrl+K` - Toggle AI Chatbot
-- `Ctrl+T` - Toggle Light/Dark Theme
+The chat panel sends your question together with the current system context to an LLM through the Groq API, so you can ask things like "why is my CPU high right now?" Voice input uses the browser's Web Speech API.
 
-### 🚀 Quick Start
+## Tech stack
+
+Python · Flask · Flask-SocketIO · psutil · scikit-learn · NumPy · pandas · Chart.js · Groq API
+
+## Run it locally
 
 ```bash
+git clone https://github.com/pragunls/Anomaly-Detection-System.git
+cd Anomaly-Detection-System
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+export GROQ_API_KEY=your_key_here   # only needed for the chat panel
 python app.py
 ```
 
-Visit `http://localhost:5000` and experience the future of system monitoring!
- What Makes This Special
+Open `http://localhost:5000`, click **Start Monitoring**, and give it about 50 seconds to learn your baseline.
+To see a detection, put load on the machine (for example, run `python -c "while True: pass"` in another terminal) and watch the anomaly feed.
 
-This isn't just a dashboard - it's an **immersive experience**. Every element has been crafted with attention to detail:
+## Project structure
 
-- **Font Clarity**: Every single text element uses high-contrast, ultra-readable fonts
-- **Visual Hierarchy**: Clear distinction between primary, secondary, and accent elements
-- **Smooth Performance**: Optimized animations that don't impact system performance
-- **Accessibility**: Full keyboard navigation, focus indicators, and reduced motion support
-- **Theme Support**: Beautiful dark mode (default) and light mode
+```
+app.py               Flask + Socket.IO server, monitoring loop, REST endpoints
+monitor.py           Metric collection with psutil
+anomaly_detector.py  Isolation Forest detection and z-score root-cause analysis
+disk_analyzer.py     Snapshot-diffing disk scanner and impact scoring
+templates/           Dashboard page
+static/              Dashboard, chat, disk manager and treemap scripts; styles
+```
 
-Technical Excellence
+## API
 
-- Modern CSS with custom properties
-- GSAP for buttery-smooth animations
-- Chart.js for real-time data visualization
-- Socket.IO for live updates
-- Flask backend with AI integration
-- Responsive grid layouts
-- Performance-optimized rendering
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/stats` | Current metrics, model state, baseline, anomaly count |
+| `POST /api/chat` | LLM answer for `{message, context}` |
+| `POST /api/disk/scan` | Start a background filesystem scan |
+| `GET /api/disk/root-cause` | Top 5 directories by impact score, with severity |
+| `GET /api/disk/growing` · `/active` · `/treemap` · `/drives` · `/performance` | Other disk views |
 
- How It Works
+Socket.IO: the client emits `start_monitoring` / `stop_monitoring`; the server emits `update` every second.
 
-1. **ResourceMonitor**: Collects system metrics using psutil
-2. **AnomalyDetector**: Uses Isolation Forest to detect unusual patterns
-3. **Root Cause Analysis**: Identifies which metrics deviate from baseline
-4. **Process Tracking**: Shows top processes during anomalies
-5. **Real-time Updates**: WebSocket-based live data streaming
-6. **AI Chatbot**: Natural language interface for system control
+## Limitations and next steps
 
- Configuration
-
-The system automatically:
-- Learns baseline behavior from first 30 samples
-- Detects anomalies in real-time
-- Logs anomalies to `anomaly_log.json`
-- Provides automated fix suggestions
+- **One-time training.** The model is trained once on the first 50 samples. A baseline learned during unusual load stays wrong. Next: retrain periodically on a rolling window.
+- **Partial attribution.** Z-scores cover CPU and memory only; network and disk use fixed thresholds. Next: z-scores (or per-feature attribution) for all six features.
+- **Alert rate.** `contamination=0.1` sets the threshold so about 10% of baseline samples count as outliers, which can mean frequent alerts under normal load. Next: tune it against labelled incidents.
+- **Single machine, in memory.** Anomaly history isn't persisted. Next: store it and add alert notifications.

@@ -172,7 +172,7 @@ class SystemChatbot {
         // Export data
         if (cmd.includes('export') || cmd.includes('send report')) {
             document.getElementById('exportBtn')?.click();
-            return 'Opening export dialog. You can send reports via email or SMS!';
+            return 'Opening report export dialog (note: email/SMS delivery is not wired up yet).';
         }
         
         // Run diagnostics
@@ -378,10 +378,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 
                 const data = await response.json();
-                alert(data.message || 'Report sent successfully!');
+                alert(data.message || 'Report generated (email/SMS not wired up)');
                 exportModal.classList.add('hidden');
             } catch (error) {
-                alert('Failed to send report. Please try again.');
+                alert('Failed to generate report. Please try again.');
             }
         });
     }
@@ -402,10 +402,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 
                 const data = await response.json();
-                alert(data.message || 'SMS sent successfully!');
+                alert(data.message || 'Report generated (email/SMS not wired up)');
                 exportModal.classList.add('hidden');
             } catch (error) {
-                alert('Failed to send SMS. Please try again.');
+                alert('Failed to generate report. Please try again.');
             }
         });
     }
