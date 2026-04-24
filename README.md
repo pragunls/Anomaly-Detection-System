@@ -2,7 +2,7 @@
 
 A live system monitor that learns what "normal" looks like on your machine, flags unusual behaviour with an Isolation Forest, and points to the metric that caused it. It streams to a browser dashboard over WebSockets, and includes a disk analyser and an LLM assistant you can ask about system state in plain language.
 
-> Code for the paper *Real-Time Anomaly Detection in System Monitoring using Isolation Forest and Z-Score Root Cause Analysis* (IEEE, under review).
+> Code accompanying the paper *Automated Monitoring of System Resources and Performance Using AI-Based Anomaly Detection* (L.S. Pragun et al.).
 
 ![Dashboard](docs/screenshot.png)
 
@@ -37,6 +37,21 @@ The chat panel sends your question together with the current system context to a
 ## Tech stack
 
 Python · Flask · Flask-SocketIO · psutil · scikit-learn · NumPy · pandas · Chart.js · Groq API
+
+## Results
+
+Evaluation reported in the paper (Ubuntu 22.04 LTS, Intel Core i5, 16 GB RAM, 512 GB SSD; `stress-ng` spike injection and mixed compilation/video-encoding/network workloads, averaged over 5 runs):
+
+| Metric | Measured Value |
+| --- | --- |
+| Anomaly Detection Recall | 97.0% (97 / 100 injected spikes) |
+| False Positive Rate | 4.2% (< 2 / hour) |
+| Mean Detection Latency | 1.8 s |
+| Root-Cause Attribution Accuracy | 96.9% (94 / 97 detected anomalies) |
+| Monitor CPU Overhead | < 1.2% avg |
+| Monitor Memory Overhead | ~48 MB RSS |
+
+*(Note: the paper's benchmark configuration used `N = 500`, `contamination = 0.05`, and a 2 s sampling interval; the local defaults in this repo are `learning_period = 30`, `contamination = 0.1`, and 1 s.)*
 
 ## Run it locally
 
