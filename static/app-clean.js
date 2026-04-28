@@ -479,11 +479,93 @@ function updateSystemInfo(data) {
     document.getElementById('samples').textContent = data.sample_count || 0;
 }
 
+const detectedAnomalies = [];
+
+function escapeHtmlSafe(text) {
+    const div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
+}
+
+function renderAnomalyFeed() {
+    const card = document.getElementById('anomalyFeedCard');
+    const list = document.getElementById('anomalyFeedList');
+    const badge = document.getElementById('anomalyFeedBadge');
+    if (!card || !list || detectedAnomalies.length === 0) return;
+
+    card.style.display = 'block';
+    if (badge) {
+        badge.textContent = `${detectedAnomalies.length} Detected`;
+    }
+
+    list.innerHTML = detectedAnomalies.slice(0, 5).map((anomaly) => {
+        const timeStr = anomaly.timestamp ? new Date(anomaly.timestamp).toLocaleTimeString() : 'Just now';
+        const scoreStr = typeof anomaly.anomaly_score === 'number' ? anomaly.anomaly_score.toFixed(3) : 'N/A';
+        const causesHtml = (anomaly.causes || ['Unusual pattern detected'])
+            .map(c => `<span class="anomaly-cause-tag">${escapeHtmlSafe(c)}</span>`)
+            .join('');
+
+        const procsHtml = (anomaly.processes && anomaly.processes.length > 0)
+            ? `<div class="anomaly-subblock">
+                <div class="anomaly-subblock-title">Causing Processes &amp; Files</div>
+                <div class="anomaly-culprit-list">
+                    ${anomaly.processes.map(p => `
+                        <div class="anomaly-culprit-item">
+                            <div class="culprit-main">
+                                <span class="culprit-name">${escapeHtmlSafe(p.name || 'Unknown')} (PID ${escapeHtmlSafe(p.pid)})</span>
+                                <span class="culprit-metrics">CPU ${(p.cpu_percent || 0).toFixed(1)}% · MEM ${(p.memory_percent || 0).toFixed(1)}%</span>
+                            </div>
+                            ${p.source ? `<div class="culprit-path">${escapeHtmlSafe(p.source)}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+               </div>`
+            : '';
+
+        const dirsHtml = (anomaly.directories && anomaly.directories.length > 0)
+            ? `<div class="anomaly-subblock">
+                <div class="anomaly-subblock-title">Impacted Directories</div>
+                <div class="anomaly-culprit-list">
+                    ${anomaly.directories.map(d => `
+                        <div class="anomaly-culprit-item">
+                            <div class="culprit-main">
+                                <span class="culprit-path-inline">${escapeHtmlSafe(d.path)}</span>
+                                <span class="culprit-metrics">Size ${escapeHtmlSafe(d.total_size_formatted || '')} · Impact ${escapeHtmlSafe(d.impact_score)}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+               </div>`
+            : '';
+
+        return `
+            <div class="anomaly-entry">
+                <div class="anomaly-entry-header">
+                    <span class="anomaly-entry-time">${escapeHtmlSafe(timeStr)}</span>
+                    <span class="anomaly-score-pill">Isolation Forest Score: ${escapeHtmlSafe(scoreStr)}</span>
+                </div>
+                <div class="anomaly-causes">${causesHtml}</div>
+                ${procsHtml}
+                ${dirsHtml}
+            </div>
+        `;
+    }).join('');
+}
+
 function handleAnomaly(anomaly) {
     const countEl = document.getElementById('anomalyCount');
     if (countEl) {
-        const currentCount = parseInt(countEl.textContent);
+        const currentCount = parseInt(countEl.textContent) || 0;
         countEl.textContent = currentCount + 1;
+    }
+
+    if (anomaly && typeof anomaly === 'object') {
+        detectedAnomalies.unshift(anomaly);
+        renderAnomalyFeed();
+    }
+
+    if (typeof loadRootCauseAnalysis === 'function') {
+        loadRootCauseAnalysis();
     }
 }
 
@@ -502,9 +584,12 @@ function updateProcessList(processes) {
     
     listEl.innerHTML = processes.map((proc) => `
         <div class="process-item">
-            <div class="process-name">${proc.name || 'Unknown Process'}</div>
+            <div class="process-name">
+                ${escapeHtmlSafe(proc.name || 'Unknown Process')}
+                ${proc.source ? `<div class="culprit-path">${escapeHtmlSafe(proc.source)}</div>` : ''}
+            </div>
             <div class="process-stats">
-                <span>PID: ${proc.pid}</span>
+                <span>PID: ${escapeHtmlSafe(proc.pid)}</span>
                 <span>CPU: ${(proc.cpu_percent || 0).toFixed(1)}%</span>
                 <span>MEM: ${(proc.memory_percent || 0).toFixed(1)}%</span>
             </div>

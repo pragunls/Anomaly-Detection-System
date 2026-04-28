@@ -60,16 +60,31 @@ class ResourceMonitor:
         }
     
     def get_top_processes(self, n=5):
-        """Get top N processes by resource usage"""
+        """Get top N processes by resource usage (excluding System Idle Process)"""
         processes = []
         for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent']):
             try:
                 info = proc.info
+                if info.get('pid') == 0:
+                    continue
                 if info['cpu_percent'] is not None or info['memory_percent'] is not None:
-                    processes.append(info)
+                    processes.append((proc, info))
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
         
-        # Sort by CPU usage
-        processes.sort(key=lambda x: (x['cpu_percent'] or 0), reverse=True)
-        return processes[:n]
+        # Sort by CPU usage, then memory usage
+        processes.sort(
+            key=lambda item: ((item[1]['cpu_percent'] or 0), (item[1]['memory_percent'] or 0)),
+            reverse=True
+        )
+        
+        top = []
+        for proc, info in processes[:n]:
+            entry = dict(info)
+            try:
+                cmdline = proc.cmdline()
+                entry['source'] = ' '.join(cmdline[:3]) if cmdline else (proc.exe() or '')
+            except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                entry['source'] = ''
+            top.append(entry)
+        return top

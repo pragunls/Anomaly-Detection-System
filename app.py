@@ -41,7 +41,8 @@ def get_stats():
         'processes': top_processes,
         'is_trained': detector.is_trained,
         'baseline': detector.baseline_stats if detector.is_trained else None,
-        'anomaly_count': len(anomaly_history)
+        'anomaly_count': len(anomaly_history),
+        'anomaly_history': anomaly_history[-10:]
     })
 
 @app.route('/api/export', methods=['POST'])
@@ -433,6 +434,16 @@ def monitoring_loop():
         if anomaly:
             current_time = time.time()
             if current_time - last_anomaly_time > 30:  # 30 second cooldown
+                anomaly['processes'] = monitor.get_top_processes(3)
+                top_dirs = disk_analyzer.get_top_directories(3) if disk_analyzer.current_snapshot else []
+                anomaly['directories'] = [
+                    {
+                        **d,
+                        'total_size_formatted': disk_analyzer.format_size(d['total_size']),
+                        'size_delta_formatted': disk_analyzer.format_size(abs(d['size_delta']))
+                    }
+                    for d in top_dirs
+                ]
                 anomaly_history.append(anomaly)
                 data['anomaly'] = anomaly
                 data['anomaly_history'] = anomaly_history[-10:]
