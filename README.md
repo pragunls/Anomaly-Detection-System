@@ -2,7 +2,7 @@
 
 A live system monitor that learns what "normal" looks like on your machine, flags unusual behaviour with an Isolation Forest, and points to the metric that caused it. It streams to a browser dashboard over WebSockets, and includes a disk analyser and an LLM assistant you can ask about system state in plain language.
 
-> Code accompanying the paper *Automated Monitoring of System Resources and Performance Using AI-Based Anomaly Detection* (L.S. Pragun et al.).
+> Code accompanying the paper *Automated Monitoring of System Resources and Performance Using AI-Based Anomaly Detection* (IEEE, under review; L.S. Pragun et al.).
 
 ![Dashboard](docs/screenshot.png)
 
@@ -49,7 +49,7 @@ Evaluation reported in the paper (Ubuntu 22.04 LTS, Intel Core i5, 16 GB RAM, 51
 | Metric | Measured Value |
 | --- | --- |
 | Anomaly Detection Recall | 97.0% (97 / 100 injected spikes) |
-| False Positive Rate | 4.2% (< 2 / hour) |
+| False Positive Rate | 4.2% |
 | Mean Detection Latency | 1.8 s |
 | Root-Cause Attribution Accuracy | 96.9% (94 / 97 detected anomalies) |
 | Monitor CPU Overhead | < 1.2% avg |
