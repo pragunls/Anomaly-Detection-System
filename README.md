@@ -28,11 +28,15 @@ psutil, every 1 s ──▶ 6-feature vector ──▶ Isolation Forest ──�
 impact = 0.5 × size change + 0.3 × recent modifications + 0.2 × total size      (each normalised to 0–1)
 ```
 
-The dashboard shows the highest-impact, fastest-growing and most-active directories, with a drill-down treemap.
+The dashboard shows the highest-impact, fastest-growing and most-active directories, with a drill-down treemap and storage breakdown chart.
 
-## LLM assistant
+![Disk Analyser](docs/disk-analyzer.png)
 
-The chat panel sends your question together with the current system context to an LLM through the Groq API, so you can ask things like "why is my CPU high right now?" Voice input uses the browser's Web Speech API.
+## LLM assistant & top processes
+
+The chat panel sends your question together with the current system context to an LLM through the Groq API, so you can ask things like "why is my CPU high right now?" Voice input uses the browser's Web Speech API, and built-in dashboard commands (like theme switching and start/stop monitoring) run locally. Below the metric cards, the **Top Processes** view tracks active processes alongside their executable/script paths.
+
+![Top Processes and AI Assistant](docs/processes-chatbot.png)
 
 ## Tech stack
 
@@ -64,18 +68,24 @@ export GROQ_API_KEY=your_key_here   # only needed for the chat panel
 python app.py
 ```
 
-Open `http://localhost:5000`, click **Start Monitoring**, and give it about 50 seconds to learn your baseline.
-To see a detection, put load on the machine (for example, run `python -c "while True: pass"` in another terminal) and watch the anomaly feed.
+Open `http://localhost:5000`, click **Start Monitoring**, and give it about 30 seconds (`learning_period=30`) to learn your baseline.
+To test anomaly detection and root-cause attribution, run `stress_workload.py` in another terminal to spike CPU and memory:
+
+```bash
+python stress_workload.py 45 180   # duration (s), memory per worker (MB)
+```
 
 ## Project structure
 
 ```
 app.py               Flask + Socket.IO server, monitoring loop, REST endpoints
-monitor.py           Metric collection with psutil
+monitor.py           Metric collection with psutil (metrics + top processes/paths)
 anomaly_detector.py  Isolation Forest detection and z-score root-cause analysis
 disk_analyzer.py     Snapshot-diffing disk scanner and impact scoring
+stress_workload.py   CPU + memory stress script used to test anomaly detection
 templates/           Dashboard page
 static/              Dashboard, chat, disk manager and treemap scripts; styles
+docs/                Dashboard, disk analyser, and chatbot screenshots
 ```
 
 ## API
